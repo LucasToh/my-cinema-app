@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TSC Cinema | GSC Premium</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        .screen-container { display: none; }
+        .screen-container.active { display: block; }
+        .cinema-screen-curve { height: 10px; width: 80%; margin: 0 auto; background: white; border-radius: 50%; filter: blur(8px); box-shadow: 0 0 40px white; }
+        .seat { width: 28px; height: 28px; font-size: 9px; font-weight: bold; border-radius: 50%; border: 2px solid white; transition: 0.2s; }
+        .payment-row { border-bottom: 1px solid #eee; padding: 14px; display: flex; align-items: center; gap: 12px; cursor: pointer; color: black; }
+        .timeline-line::before { content: ''; position: absolute; left: -33px; top: 0; width: 2px; height: 100%; background: #333; }
+        .time-btn { transition: all 0.3s ease; border: 1px solid rgba(255,255,255,0.1); }
+        .time-btn:hover { background-color: #f2e205; color: black; transform: translateY(-2px); }
+        
+        /* Loyalty Badge Animations */
+        .badge-pulse { animation: pulse 2s infinite; }
+        @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.05); } 100% { transform: scale(1); } }
+    </style>
+</head>
+<body class="bg-[#0a0a0b] text-white">
+
+    <div id="main-header" class="hidden bg-black border-b border-white/10 p-4 sticky top-0 z-50">
+        <div class="max-w-7xl mx-auto flex justify-between items-center">
+            <h1 onclick="showScreen('home-screen')" class="text-xl font-black text-yellow-500 italic cursor-pointer">TSC</h1>
+            
+            <div class="flex items-center gap-6">
+                <div id="user-info-display" class="flex items-center gap-3 border-r border-white/10 pr-6">
+                    <div class="text-right">
+                        <p id="header-user-name" class="text-[10px] font-black uppercase tracking-widest text-white leading-none"></p>
+                        <p id="header-user-role" class="text-[7px] font-bold uppercase text-gray-500 tracking-tighter mt-1"></p>
+                    </div>
+                    <div class="w-8 h-8 bg-white/10 rounded-full flex items-center justify-center border border-white/10">
+                        <i data-lucide="user" class="w-4 h-4 text-gray-400"></i>
+                    </div>
+                </div>
+
+                <div id="header-loyalty" class="hidden px-3 py-1 bg-yellow-500/10 border border-yellow-500/50 rounded-full flex items-center gap-2">
+                    <i data-lucide="award" class="w-3 h-3 text-yellow-500"></i>
+                    <span id="header-status-text" class="text-[9px] font-black uppercase text-yellow-500 tracking-widest">Bronze</span>
+                </div>
+                
+                <button onclick="showScreen('timeline-screen'); renderJourney();" class="text-[10px] font-black uppercase hover:text-yellow-500 tracking-widest">Journey</button>
+                <button onclick="logout()"><i data-lucide="log-out"></i></button>
+            </div>
+        </div>
+    </div>
+
+    <div id="app">
+        <div id="login-screen" class="screen-container active">
+            <div class="min-h-screen flex items-center justify-center p-4">
+                <div class="bg-white/5 border border-white/10 p-10 rounded-3xl w-full max-w-md text-center">
+                    <h1 class="text-4xl font-black mb-8 text-yellow-500 italic uppercase">TSC Cinema</h1>
+                    <input id="login-email" type="email" placeholder="Email" class="w-full px-5 py-4 bg-white/10 rounded-2xl outline-none mb-4 text-white">
+                    <input id="login-pass" type="password" placeholder="Password" class="w-full px-5 py-4 bg-white/10 rounded-2xl outline-none mb-6 text-white">
+                    <button onclick="handleLogin()" class="w-full bg-yellow-500 text-black py-4 rounded-2xl font-black">SIGN IN</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="home-screen" class="screen-container">
+            <div class="max-w-7xl mx-auto p-8">
+                <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-10 gap-6">
+                    <h2 class="text-3xl font-black uppercase italic tracking-tighter">Now Showing</h2>
+                    <div class="relative w-full md:w-96 group">
+                        <i data-lucide="search" class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500 group-focus-within:text-yellow-500 transition-colors"></i>
+                        <input type="text" id="movie-search" oninput="filterMovies()" placeholder="Search movies or genres..." 
+                               class="w-full bg-white/5 border border-white/10 rounded-2xl py-4 pl-12 pr-6 outline-none focus:border-yellow-500 transition-all text-sm font-medium">
+                    </div>
+                </div>
+                <div id="movie-grid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8"></div>
+                <div id="no-results" class="hidden text-center py-20 text-gray-500 italic">No movies found matching your search.</div>
+            </div>
+        </div>
+
+        <div id="time-screen" class="screen-container">
+            <div class="max-w-4xl mx-auto p-10">
+                <div class="flex items-center gap-8 mb-12">
+                    <div id="time-movie-emoji" class="text-7xl bg-white/5 p-8 rounded-3xl border border-white/10 shadow-2xl"></div>
+                    <div>
+                        <h2 id="time-movie-title" class="text-5xl font-black uppercase italic tracking-tighter leading-none"></h2>
+                        <p id="time-movie-genre" class="text-xs font-black text-yellow-500 uppercase tracking-[0.3em] mt-2"></p>
+                    </div>
+                </div>
+                <div class="bg-white/5 border border-white/10 p-8 rounded-3xl shadow-xl">
+                    <p class="text-[10px] font-black uppercase tracking-widest text-gray-400 mb-6">Gurney Plaza - Hall 04 (2D)</p>
+                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+                        <button onclick="confirmTime('10:50 AM')" class="time-btn py-4 bg-white/5 rounded-2xl font-black text-sm uppercase">10:50 AM</button>
+                        <button onclick="confirmTime('01:30 PM')" class="time-btn py-4 bg-white/5 rounded-2xl font-black text-sm uppercase">01:30 PM</button>
+                        <button onclick="confirmTime('04:15 PM')" class="time-btn py-4 bg-white/5 rounded-2xl font-black text-sm uppercase">04:15 PM</button>
+                        <button onclick="confirmTime('08:45 PM')" class="time-btn py-4 bg-white/5 rounded-2xl font-black text-sm uppercase">08:45 PM</button>
+                    </div>
+                </div>
+                <button onclick="showScreen('home-screen')" class="mt-8 text-gray-500 font-bold uppercase text-[10px] tracking-widest hover:text-white transition">
+                    <i data-lucide="chevron-left" class="inline w-3 h-3"></i> Back to Movies
+                </button>
+            </div>
+        </div>
+
+        <div id="seats-screen" class="screen-container">
+            <div class="max-w-5xl mx-auto p-8 text-center pb-32">
+                <div id="seat-timer-banner" class="hidden mb-6 p-4 bg-yellow-500/10 border border-yellow-500/50 rounded-2xl inline-flex items-center gap-4">
+                    <i data-lucide="lock" class="w-4 h-4 text-yellow-500"></i>
+                    <p id="seat-timer-text" class="text-[10px] font-black uppercase text-yellow-500 tracking-[0.2em]"></p>
+                </div>
+                <div class="mb-16"><div class="cinema-screen-curve mb-4"></div><p class="text-[10px] font-black text-gray-500 tracking-[1em]">SCREEN</p></div>
+                <div id="seat-map" class="flex flex-col gap-3 items-center overflow-x-auto"></div>
+                <div class="fixed bottom-0 left-0 w-full bg-[#111] border-t border-white/10 p-6 flex justify-between items-center px-10">
+                    <div><p class="text-[10px] text-gray-500 uppercase font-bold">Total Amount</p><p id="total-price" class="text-2xl font-black text-yellow-500">RM 0.00</p></div>
+                    <button id="confirm-seats-btn" onclick="goToSummary()" class="bg-yellow-500 text-black px-12 py-4 rounded-xl font-black disabled:opacity-30" disabled>CONFIRM SEATS</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="summary-screen" class="screen-container">
+            <div class="min-h-screen bg-white text-black p-6">
+                <div class="max-w-2xl mx-auto pt-10">
+                    <div class="bg-[#f2e205] rounded-3xl p-8 shadow-2xl flex gap-6 mb-10 items-center border-b-4 border-black">
+                        <div id="sum-poster" class="w-20 h-28 bg-black rounded-lg flex items-center justify-center text-3xl"></div>
+                        <div class="flex-1">
+                            <h2 id="sum-title" class="text-2xl font-black uppercase italic tracking-tighter"></h2>
+                            <div class="grid grid-cols-2 gap-4 mt-4 text-[10px] font-bold uppercase text-black/60">
+                                <div><i data-lucide="armchair" class="inline w-3 h-3"></i> <span id="sum-seats"></span></div>
+                                <div><i data-lucide="user" class="inline w-3 h-3"></i> Adult x <span id="sum-count"></span></div>
+                                <div class="col-span-2 border-t border-black/10 pt-2 mt-2"><i data-lucide="clock" class="inline w-3 h-3"></i> <span id="sum-time" class="font-black"></span></div>
+                            </div>
+                        </div>
+                    </div>
+                    <button onclick="goToCheckout()" class="w-full bg-white border-4 border-black py-4 rounded-xl font-black uppercase text-lg shadow-[6px_6px_0px_black] active:translate-x-1 active:translate-y-1 transition-all">Go to Checkout</button>
+                </div>
+            </div>
+        </div>
+
+        <div id="checkout-screen" class="screen-container bg-[#f3f4f6] min-h-screen text-black">
+            <div class="bg-[#f2e205] p-4 flex items-center gap-4 border-b-4 border-black">
+                <i data-lucide="arrow-left" onclick="showScreen('summary-screen')" class="cursor-pointer"></i>
+                <h2 class="font-black uppercase text-sm tracking-tighter">Payment Mode</h2>
+            </div>
+            <div class="max-w-xl mx-auto p-4 pb-24">
+                <div id="cooldown-banner" class="hidden mb-4 p-4 bg-red-100 border-l-4 border-red-500 rounded-lg flex items-center gap-4">
+                    <i data-lucide="timer" class="text-red-500"></i>
+                    <p id="cooldown-text" class="text-[10px] font-black text-red-700 uppercase tracking-widest"></p>
+                </div>
+                <div class="bg-white rounded border border-gray-300 mb-6 overflow-hidden shadow-sm">
+                    <p class="bg-gray-800 text-white p-2 text-[9px] font-black uppercase tracking-widest">Transaction Detail</p>
+                    <div class="p-4 text-[11px] space-y-2">
+                        <div class="flex justify-between"><span>Film Title:</span> <span id="check-title" class="font-bold"></span></div>
+                        <div class="flex justify-between font-black text-sm pt-4 border-t border-dashed mt-2 text-blue-700"><span>Total:</span> <span id="check-total"></span></div>
+                    </div>
+                </div>
+                <div class="bg-white rounded border divide-y mb-6 shadow-sm">
+                    <div onclick="selectPaymentMethod('TNG eWallet')" class="payment-row px-4"><span class="text-xs font-bold uppercase">Touch 'n Go eWallet</span></div>
+                    <div onclick="selectPaymentMethod('Card')" class="payment-row px-4"><span class="text-xs font-bold uppercase">Credit / Debit Card</span></div>
+                </div>
+                <div id="card-input-section" class="hidden bg-white rounded border p-4 mb-6 shadow-sm">
+                    <p class="text-[10px] font-black text-gray-400 mb-3 uppercase tracking-tighter">Enter 16-Digit Card Number</p>
+                    <input id="card-number" type="text" maxlength="16" placeholder="0000 0000 0000 0000" oninput="validateCardLength()" 
+                           class="w-full p-3 bg-gray-50 border rounded text-xs font-mono outline-none focus:border-yellow-500 text-black">
+                </div>
+                <button id="final-pay-btn" onclick="finalizeBooking()" class="w-full bg-[#f2e205] border-2 border-black py-4 rounded font-black uppercase shadow-[4px_4px_0px_black] disabled:opacity-20 transition-all" disabled>Pay Now</button>
+            </div>
+        </div>
+
+        <div id="timeline-screen" class="screen-container">
+            <div class="max-w-5xl mx-auto p-10">
+                <h2 class="text-5xl font-black text-yellow-500 italic mb-10 tracking-tighter uppercase">Cinema Journey</h2>
+                <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-12 text-center uppercase">
+                    <div class="bg-white/5 p-8 rounded-3xl border border-white/10"><p class="text-[9px] font-black text-gray-500 mb-2">Total Movies</p><p id="stat-count" class="text-4xl font-black">0</p></div>
+                    <div class="bg-white/5 p-8 rounded-3xl border border-white/10"><p class="text-[9px] font-black text-gray-500 mb-2">Total Spending</p><p id="stat-spending" class="text-4xl font-black text-yellow-500">RM 0.00</p></div>
+                    <div class="bg-white/5 p-8 rounded-3xl border border-white/10"><p class="text-[9px] font-black text-gray-500 mb-2">Favorite Genre</p><p id="stat-genre" class="text-4xl font-black text-sm">-</p></div>
+                    <div class="bg-white/5 p-8 rounded-3xl border border-yellow-500/20 relative overflow-hidden group">
+                        <p class="text-[9px] font-black text-gray-500 mb-2">Loyalty Status</p>
+                        <div id="badge-container" class="flex flex-col items-center gap-2">
+                            <i id="status-icon" data-lucide="shield" class="w-10 h-10 text-gray-600 badge-pulse"></i>
+                            <p id="stat-status" class="text-xl font-black text-white">-</p>
+                        </div>
+                    </div>
+                </div>
+                <div id="timeline-list" class="relative ml-10 pl-10 space-y-10 timeline-line"></div>
+            </div>
+        </div>
+    </div>
+    <script src="script.js"></script>
+</body>
+</html>
